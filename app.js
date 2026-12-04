@@ -3,22 +3,16 @@ const source = get('html');
 const output = get('markdown');
 const preview = get('preview');
 const form = get('url-form');
+const urlInput = get('url');
 const error = get('error');
+const errorText = get('error-text');
 const copy = get('copy');
+const copyLabel = get('copy-label');
 const download = get('download');
-const language = get('language');
-const localized = [
-  ['data-zh', 'textContent'],
-  ['data-zh-label', 'aria-label'],
-  ['data-zh-placeholder', 'placeholder']
-].flatMap(([translation, attribute]) => (
-  Array.from(document.querySelectorAll('[' + translation + ']'), (element) => ({
-    element,
-    attribute,
-    english: attribute === 'textContent' ? element.textContent : element.getAttribute(attribute),
-    chinese: element.getAttribute(translation)
-  }))
-));
+const themeButton = get('theme');
+const colorScheme = document.querySelector('meta[name="color-scheme"]');
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+const guide = get('guide');
 const copyLabels = {
   ready: ['Copy', '复制'],
   copied: ['Copied!', '已复制'],
@@ -34,16 +28,16 @@ const importMessages = new Map([
 ]);
 const serviceUnavailable = ['URL import is unavailable. Try again later or paste HTML.',
   '网址导入服务暂不可用，请稍后重试或粘贴 HTML。'];
-const sample = '<article>\n  <h1>A cleaner way to take notes</h1>\n  <p>Turn <strong>web content</strong> into portable Markdown.</p>\n  <h2>What to save</h2>\n  <ul><li>Ideas worth keeping</li><li>Links for later</li></ul>\n  <blockquote>Keep the words that matter.</blockquote>\n</article>';
 let baseUrl;
 let pending;
 let updateTimer;
 let feedbackTimer;
 let converter;
-let chinese = false;
+const chinese = /^zh\b/i.test(navigator.language);
 let words = 0;
 let message = ['', ''];
 let announcement = ['', ''];
+let lastAnnouncement = '';
 let copyState = 'ready';
 
 function text(english, translated) {
@@ -51,15 +45,20 @@ function text(english, translated) {
 }
 
 function renderStatus() {
-  error.textContent = text(...message);
-  error.hidden = !error.textContent;
-  copy.textContent = text(...copyLabels[copyState]);
+  const errorContent = text(...message);
+  errorText.textContent = errorContent;
+  error.hidden = !errorContent;
+  copyLabel.textContent = text(...copyLabels[copyState]);
+  copy.dataset.state = copyState;
   get('feedback').textContent = text(...announcement);
   get('count').textContent = text(words + (words === 1 ? ' word' : ' words'), '字词数：' + words);
   if (!output.value && preview.firstElementChild) {
     preview.firstElementChild.textContent = text(
       'Your Markdown preview will appear here.', 'Markdown 预览将在此显示。'
     );
+  }
+  for (const pre of preview.querySelectorAll('pre')) {
+    pre.setAttribute('aria-label', text('Code block', '代码块'));
   }
 }
 
@@ -68,18 +67,68 @@ function showError(english = '', translated = '') {
   renderStatus();
 }
 
-language.onclick = () => {
-  chinese = !chinese;
-  document.documentElement.lang = text('en', 'zh-CN');
-  language.textContent = text('中文', 'English');
-  language.lang = text('zh-CN', 'en');
-  for (const { element, attribute, english, chinese: translated } of localized) {
-    const label = text(english, translated);
-    if (attribute === 'textContent') element.textContent = label;
-    else element.setAttribute(attribute, label);
+function syncUrlAria(invalid = null) {
+  const supportsUserInvalid = CSS.supports('selector(:user-invalid)');
+  const isInvalid = invalid !== null ? invalid : (supportsUserInvalid && urlInput.matches(':user-invalid'));
+  urlInput.setAttribute('aria-invalid', String(isInvalid));
+  if (!supportsUserInvalid && invalid !== null) {
+    urlInput.classList.toggle('user-invalid-fallback', isInvalid);
   }
-  renderStatus();
-};
+  if (isInvalid && !error.hidden) {
+    urlInput.setAttribute('aria-describedby', 'error');
+  } else {
+    urlInput.removeAttribute('aria-describedby');
+  }
+}
+
+if (chinese) {
+  document.documentElement.lang = 'zh-CN';
+  for (const element of document.querySelectorAll('[data-zh]')) element.textContent = element.dataset.zh;
+  for (const element of document.querySelectorAll('[data-zh-label]')) element.setAttribute('aria-label', element.dataset.zhLabel);
+  for (const element of document.querySelectorAll('[data-zh-placeholder]')) element.setAttribute('placeholder', element.dataset.zhPlaceholder);
+}
+
+function getSystemTheme() {
+  return systemTheme.matches ? 'dark' : 'light';
+}
+
+function getTheme() {
+  return document.documentElement.dataset.theme || getSystemTheme();
+}
+
+function updateThemeButton() {
+  themeButton.textContent = getTheme() === 'dark' ? text('Light mode', '日间模式') : text('Dark mode', '夜间模式');
+}
+
+function applyTheme(theme) {
+  const root = document.documentElement;
+  if (theme === 'light' || theme === 'dark') {
+    root.dataset.theme = theme;
+    colorScheme.content = theme;
+  } else {
+    delete root.dataset.theme;
+    colorScheme.content = 'light dark';
+  }
+  updateThemeButton();
+}
+
+themeButton.addEventListener('click', () => {
+  const target = getTheme() === 'dark' ? 'light' : 'dark';
+  const override = target === getSystemTheme() ? null : target;
+  applyTheme(override);
+  try {
+    if (override) localStorage.setItem('returnmd-theme', override);
+    else localStorage.removeItem('returnmd-theme');
+  } catch {}
+});
+systemTheme.addEventListener('change', updateThemeButton);
+window.addEventListener('storage', (event) => {
+  if (event.storageArea === localStorage && (event.key === 'returnmd-theme' || event.key === null)) {
+    applyTheme(event.newValue);
+  }
+});
+updateThemeButton();
+themeButton.hidden = false;
 
 function select(button, other, active) {
   button.setAttribute('aria-pressed', active);
@@ -95,12 +144,16 @@ function showPreview(active) {
   select(get('preview-tab'), get('markdown-tab'), active);
   preview.hidden = !active;
   output.hidden = active;
+  if (active) preview.setAttribute('tabindex', '0');
+  else preview.removeAttribute('tabindex');
 }
 
 function cancelImport() {
   pending?.abort();
   pending = undefined;
-  form.querySelector('button').disabled = false;
+  const submit = form.querySelector('button');
+  submit.disabled = false;
+  submit.removeAttribute('aria-busy');
 }
 
 function setMode(isHtml) {
@@ -108,6 +161,7 @@ function setMode(isHtml) {
   select(get('html-mode'), get('url-mode'), isHtml);
   form.hidden = isHtml;
   showError();
+  syncUrlAria(false);
 }
 
 function convert() {
@@ -142,6 +196,10 @@ function convert() {
       FORBID_TAGS: ['style', 'iframe', 'form', 'svg', 'math'],
       FORBID_ATTR: ['style', 'srcset']
     });
+    for (const pre of preview.querySelectorAll('pre')) {
+      pre.setAttribute('role', 'region');
+      pre.setAttribute('tabindex', '0');
+    }
   } else {
     const placeholder = document.createElement('p');
     placeholder.className = 'empty';
@@ -155,24 +213,48 @@ if (window.TurndownService && window.turndownPluginGfm && window.marked && windo
   converter.use(turndownPluginGfm.gfm);
 }
 
+urlInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.isComposing) {
+    event.preventDefault();
+  }
+});
+
+urlInput.addEventListener('blur', () => {
+  if (urlInput.value) syncUrlAria(!urlInput.validity.valid);
+});
+
+urlInput.addEventListener('input', () => {
+  if (urlInput.getAttribute('aria-invalid') === 'true' && urlInput.validity.valid) {
+    syncUrlAria(false);
+  }
+});
+
+urlInput.addEventListener('invalid', () => {
+  syncUrlAria(true);
+});
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   showError();
   let url;
   try {
-    url = new URL(get('url').value);
+    url = new URL(urlInput.value);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error();
   } catch {
     showError('Enter a valid HTTP or HTTPS address.', '请输入有效的 HTTP 或 HTTPS 地址。');
+    syncUrlAria(true);
+    urlInput.focus();
     return;
   }
 
+  syncUrlAria(false);
   cancelImport();
   const request = new AbortController();
   pending = request;
   const timeout = setTimeout(() => request.abort(), 15000);
   const submit = form.querySelector('button');
   submit.disabled = true;
+  submit.setAttribute('aria-busy', 'true');
   showError('Importing web page…', '正在导入网页…');
   try {
     const response = await fetch('/api/import', {
@@ -204,33 +286,45 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-get('html-mode').onclick = () => { setMode(true); showPane(true); source.focus(); };
-get('url-mode').onclick = () => { setMode(false); get('url').focus(); };
-get('input-tab').onclick = () => showPane(true);
-get('output-tab').onclick = () => showPane(false);
-get('markdown-tab').onclick = () => showPreview(false);
-get('preview-tab').onclick = () => showPreview(true);
+if (!('commandForElement' in HTMLButtonElement.prototype)) {
+  get('help').addEventListener('click', () => guide.showModal());
+}
+
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  const outside = (event) => {
+    const rect = guide.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  };
+  let pressedOutside = false;
+  guide.addEventListener('pointerdown', (event) => { pressedOutside = outside(event); });
+  guide.addEventListener('pointerup', (event) => { if (pressedOutside && outside(event)) guide.close(); });
+}
+
+guide.addEventListener('close', () => {
+  guide.returnValue = '';
+});
+
+get('html-mode').addEventListener('click', () => { setMode(true); showPane(true); source.focus(); });
+get('url-mode').addEventListener('click', () => { setMode(false); urlInput.focus(); });
+get('input-tab').addEventListener('click', () => showPane(true));
+get('output-tab').addEventListener('click', () => showPane(false));
+get('markdown-tab').addEventListener('click', () => showPreview(false));
+get('preview-tab').addEventListener('click', () => showPreview(true));
 source.addEventListener('input', () => {
   cancelImport();
   showError();
   clearTimeout(updateTimer);
   updateTimer = setTimeout(convert, 120);
 });
-get('sample').onclick = () => {
-  setMode(true);
-  baseUrl = undefined;
-  source.value = sample;
-  convert();
-  showPane(false);
-};
-get('clear').onclick = () => {
+get('clear').addEventListener('click', () => {
   setMode(form.hidden);
   baseUrl = undefined;
-  source.value = get('url').value = '';
+  source.value = urlInput.value = '';
+  syncUrlAria(false);
   convert();
   showPane(true);
-};
-copy.onclick = async () => {
+});
+copy.addEventListener('click', async () => {
   clearTimeout(feedbackTimer);
   try {
     await navigator.clipboard.writeText(output.value);
@@ -243,19 +337,24 @@ copy.onclick = async () => {
     copyState = 'selected';
     announcement = ['Markdown selected. Copy it using your device.', '已选中 Markdown，请使用设备的复制功能。'];
   }
+  const current = text(...announcement);
+  if (current === lastAnnouncement) {
+    announcement = [announcement[0] + '\u00A0', announcement[1] + '\u00A0'];
+  }
+  lastAnnouncement = current;
   renderStatus();
   feedbackTimer = setTimeout(() => {
     copyState = 'ready';
     announcement = ['', ''];
     renderStatus();
   }, 2000);
-};
-download.onclick = () => {
+});
+download.addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([output.value], { type: 'text/markdown;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = 'returnmd.md';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
+});
 convert();

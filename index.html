@@ -1,11 +1,39 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const theme = localStorage.getItem('returnmd-theme');
+      if (theme === 'light' || theme === 'dark') {
+        document.querySelector('meta[name="color-scheme"]').content = theme;
+        document.documentElement.dataset.theme = theme;
+      }
+    } catch {}
+  </script>
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Convert a web page or HTML to Markdown, preview it live, and export a .md file.">
-  <title data-zh="ReturnMD — HTML 转 Markdown">ReturnMD — HTML to Markdown</title>
+  <title data-zh="网页与 HTML 转 Markdown 在线工具 | ReturnMD">URL &amp; HTML to Markdown Converter | ReturnMD</title>
+  <meta name="description" content="Convert public web pages or pasted HTML to Markdown with ReturnMD. Preview the result, copy it, or download a .md file.">
+  <link rel="canonical" href="https://returnmd-sage.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ReturnMD">
+  <meta property="og:url" content="https://returnmd-sage.vercel.app/">
+  <meta property="og:title" content="URL &amp; HTML to Markdown Converter | ReturnMD">
+  <meta property="og:description" content="Convert public web pages or pasted HTML to Markdown. Preview, copy, or download the result.">
+  <meta name="twitter:card" content="summary">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "ReturnMD",
+      "url": "https://returnmd-sage.vercel.app/",
+      "description": "Convert public web pages or pasted HTML to Markdown and preview, copy, or download the result.",
+      "applicationCategory": "UtilitiesApplication",
+      "inLanguage": ["en", "zh-CN"]
+    }
+  </script>
   <link rel="stylesheet" href="style.css">
   <script defer src="vendor/turndown.js"></script>
   <script defer src="vendor/turndown-plugin-gfm.js"></script>
@@ -16,17 +44,30 @@
 <body>
   <header class="top">
     <div class="wrap top-inner">
-      <h1 class="wordmark"><a class="brand" href="./">ReturnMD</a></h1>
+      <p class="wordmark"><a class="brand" href="./">ReturnMD</a></p>
       <div class="actions">
-        <a class="guide-link" href="#guide" data-zh="帮助">Help</a>
-        <button id="sample" type="button" data-zh="示例">Sample</button>
-        <button id="clear" type="button" data-zh="清空">Clear</button>
-        <button id="language" type="button" lang="zh-CN">中文</button>
+        <button id="help" type="button" command="show-modal" commandfor="guide" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span data-zh="帮助">Help</span></button>
+        <button id="clear" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg><span data-zh="清空">Clear</span></button>
+        <button id="theme" type="button" hidden>Dark mode</button>
       </div>
     </div>
   </header>
   <main class="wrap">
-    <p id="error" role="status" hidden></p>
+    <div class="intro">
+      <section class="intro-copy" aria-labelledby="page-title">
+        <h1 id="page-title"><span class="title-lead" data-zh="将网页转换为">Turn web pages</span> <span data-zh="">into</span> <strong>Markdown</strong></h1>
+        <p data-zh="粘贴公开网址或 HTML，预览转换结果，再复制或下载 .md 文件。">Paste a public URL or HTML, preview the result, then copy or download a .md file.</p>
+      </section>
+      <section class="quick-start" aria-labelledby="quick-start-title">
+        <h2 id="quick-start-title" data-zh="快速上手">Quick start</h2>
+        <ol>
+          <li data-zh="粘贴网址，点击「导入」，也可以切到 HTML 粘贴源码。">Paste a URL and click Import, or paste source under HTML.</li>
+          <li data-zh="在 Markdown 查看源码，或切到「预览」查看排版。">Read the Markdown or switch to Preview to check formatting.</li>
+          <li data-zh="点击「复制」或「下载 .md」保存结果。">Click Copy or Download .md to keep the result.</li>
+        </ol>
+      </section>
+    </div>
+    <p id="error" class="notice" role="status" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span id="error-text"></span></p>
     <div class="mobile-switch" role="group" aria-label="Workspace" data-zh-label="工作区">
       <button id="input-tab" type="button" aria-pressed="true" data-zh="输入">Input</button>
       <button id="output-tab" type="button" aria-pressed="false" data-zh="输出">Output</button>
@@ -35,16 +76,20 @@
       <div class="panel source">
         <div class="panel-head">
           <div class="tabs" role="group" aria-label="Source type" data-zh-label="来源类型">
-            <button id="html-mode" type="button" aria-pressed="true">HTML</button>
-            <button id="url-mode" type="button" aria-pressed="false">URL</button>
+            <button id="url-mode" type="button" aria-pressed="true">URL</button>
+            <button id="html-mode" type="button" aria-pressed="false">HTML</button>
           </div>
         </div>
-        <form id="url-form" hidden>
-          <input id="url" type="url" aria-label="Web page URL" data-zh-label="网页网址" placeholder="https://example.com/article" required>
-          <button class="primary" type="submit" data-zh="导入">Import</button>
+        <form id="url-form">
+          <label for="url" class="sr-only" data-zh="网页网址">Web page URL</label>
+          <div class="url-field">
+            <svg class="icon url-icon" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <input id="url" name="url" type="url" inputmode="url" enterkeyhint="go" autocomplete="url" autocorrect="off" autocapitalize="none" spellcheck="false" aria-invalid="false" placeholder="https://example.com/article" required>
+          </div>
+          <button class="primary" type="submit"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span data-zh="导入">Import</span></button>
         </form>
         <label for="html" class="sr-only" data-zh="HTML 输入">HTML input</label>
-        <textarea id="html" spellcheck="false" placeholder="&lt;h1&gt;Hello, Markdown&lt;/h1&gt;" data-zh-placeholder="在此粘贴 HTML"></textarea>
+        <textarea id="html" name="html" spellcheck="false" placeholder="&lt;h1&gt;Hello, Markdown&lt;/h1&gt;" data-zh-placeholder="在此粘贴 HTML"></textarea>
       </div>
       <div class="panel result">
         <div class="panel-head">
@@ -54,22 +99,25 @@
           </div>
           <div class="result-actions">
             <span id="count">0 words</span>
-            <button id="copy" type="button" disabled>Copy</button>
-            <button id="download" class="primary" type="button" data-zh="下载 .md" disabled>Download .md</button>
+            <button id="copy" type="button" disabled><svg class="icon icon-copy" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="icon icon-check" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span id="copy-label">Copy</span></button>
+            <button id="download" class="primary" type="button" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span data-zh="下载 .md">Download .md</span></button>
           </div>
         </div>
-        <textarea id="markdown" aria-label="Markdown output" data-zh-label="Markdown 输出" placeholder="Markdown output" data-zh-placeholder="Markdown 输出" readonly></textarea>
+        <textarea id="markdown" name="markdown" aria-label="Markdown output" data-zh-label="Markdown 输出" placeholder="Markdown output" data-zh-placeholder="Markdown 输出" readonly></textarea>
         <article id="preview" aria-label="Rendered Markdown" data-zh-label="Markdown 预览" hidden></article>
       </div>
     </section>
-    <section class="guide" id="guide" aria-labelledby="guide-title">
+    <dialog class="guide" id="guide" closedby="any" aria-labelledby="guide-title">
       <h2 id="guide-title" data-zh="如何使用 ReturnMD">How to use ReturnMD</h2>
       <ol>
-        <li><strong data-zh="粘贴 HTML">Paste HTML</strong><p data-zh="选择 HTML 并粘贴源码，Markdown 会随输入实时更新。">Choose HTML and paste your source. Markdown updates as you type.</p></li>
-        <li><strong data-zh="导入网址">Import a URL</strong><p data-zh="选择 URL，输入公开网页地址后点击导入。如果网页需要登录或无法导入，请复制网页源码并粘贴到 HTML 输入区。">Choose URL, enter a public web address, and select Import. If the page requires sign-in or fails to load, copy its source and paste it under HTML.</p></li>
-        <li><strong data-zh="预览和导出">Preview and export</strong><p data-zh="点击预览查看渲染结果，然后选择复制或下载 .md。">Use Preview to check the result, then select Copy or Download .md.</p></li>
+        <li><strong data-zh="导入网址">Import a URL</strong><p data-zh="选择 URL，输入公开网页地址后点击导入。如果导入失败，可改为粘贴 HTML。">Choose URL, enter a public web address, and click Import. If it fails, paste the page’s HTML instead.</p></li>
+        <li><strong data-zh="粘贴 HTML">Paste HTML</strong><p data-zh="选择 HTML 并粘贴源码，Markdown 会实时更新。">Choose HTML and paste your source. Markdown updates as you type.</p></li>
+        <li><strong data-zh="预览和导出">Preview and export</strong><p data-zh="点击预览查看结果，再选择复制或下载 .md。">Check the result in Preview, then select Copy or Download .md.</p></li>
       </ol>
-    </section>
+      <form method="dialog">
+        <button class="primary" type="submit" autofocus data-zh="关闭">Close</button>
+      </form>
+    </dialog>
     <p id="feedback" class="sr-only" role="status"></p>
   </main>
 </body>
