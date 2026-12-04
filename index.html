@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Convert a web page or HTML to Markdown, preview it live, and export a .md file.">
+  <title data-zh="ReturnMD — HTML 转 Markdown">ReturnMD — HTML to Markdown</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/turndown.js"></script>
+  <script defer src="vendor/turndown-plugin-gfm.js"></script>
+  <script defer src="vendor/marked.min.js"></script>
+  <script defer src="vendor/purify.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <h1 class="wordmark"><a class="brand" href="./">ReturnMD</a></h1>
+      <div class="actions">
+        <a class="guide-link" href="#guide" data-zh="帮助">Help</a>
+        <button id="sample" type="button" data-zh="示例">Sample</button>
+        <button id="clear" type="button" data-zh="清空">Clear</button>
+        <button id="language" type="button" lang="zh-CN">中文</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="error" role="status" hidden></p>
+    <div class="mobile-switch" role="group" aria-label="Workspace" data-zh-label="工作区">
+      <button id="input-tab" type="button" aria-pressed="true" data-zh="输入">Input</button>
+      <button id="output-tab" type="button" aria-pressed="false" data-zh="输出">Output</button>
+    </div>
+    <section class="workbench" data-pane="input" aria-label="Conversion workspace" data-zh-label="转换工作区">
+      <div class="panel source">
+        <div class="panel-head">
+          <div class="tabs" role="group" aria-label="Source type" data-zh-label="来源类型">
+            <button id="html-mode" type="button" aria-pressed="true">HTML</button>
+            <button id="url-mode" type="button" aria-pressed="false">URL</button>
+          </div>
+        </div>
+        <form id="url-form" hidden>
+          <input id="url" type="url" aria-label="Web page URL" data-zh-label="网页网址" placeholder="https://example.com/article" required>
+          <button class="primary" type="submit" data-zh="导入">Import</button>
+        </form>
+        <label for="html" class="sr-only" data-zh="HTML 输入">HTML input</label>
+        <textarea id="html" spellcheck="false" placeholder="&lt;h1&gt;Hello, Markdown&lt;/h1&gt;" data-zh-placeholder="在此粘贴 HTML"></textarea>
+      </div>
+      <div class="panel result">
+        <div class="panel-head">
+          <div class="tabs" role="group" aria-label="Output view" data-zh-label="输出视图">
+            <button id="markdown-tab" type="button" aria-pressed="true">Markdown</button>
+            <button id="preview-tab" type="button" aria-pressed="false" data-zh="预览">Preview</button>
+          </div>
+          <div class="result-actions">
+            <span id="count">0 words</span>
+            <button id="copy" type="button" disabled>Copy</button>
+            <button id="download" class="primary" type="button" data-zh="下载 .md" disabled>Download .md</button>
+          </div>
+        </div>
+        <textarea id="markdown" aria-label="Markdown output" data-zh-label="Markdown 输出" placeholder="Markdown output" data-zh-placeholder="Markdown 输出" readonly></textarea>
+        <article id="preview" aria-label="Rendered Markdown" data-zh-label="Markdown 预览" hidden></article>
+      </div>
+    </section>
+    <section class="guide" id="guide" aria-labelledby="guide-title">
+      <h2 id="guide-title" data-zh="如何使用 ReturnMD">How to use ReturnMD</h2>
+      <ol>
+        <li><strong data-zh="粘贴 HTML">Paste HTML</strong><p data-zh="选择 HTML 并粘贴源码，Markdown 会随输入实时更新。">Choose HTML and paste your source. Markdown updates as you type.</p></li>
+        <li><strong data-zh="导入网址">Import a URL</strong><p data-zh="选择 URL，输入网页地址后点击导入。如果网站禁止跨域请求，请复制网页源码并粘贴到 HTML 输入区。">Choose URL, enter a web address, and select Import. If the site blocks browser requests, copy the page source and paste it under HTML.</p></li>
+        <li><strong data-zh="预览和导出">Preview and export</strong><p data-zh="点击预览查看渲染结果，然后选择复制或下载 .md。">Use Preview to check the result, then select Copy or Download .md.</p></li>
+      </ol>
+    </section>
+    <p id="feedback" class="sr-only" role="status"></p>
+  </main>
+</body>
+</html>
