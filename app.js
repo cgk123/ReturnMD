@@ -24,6 +24,16 @@ const copyLabels = {
   copied: ['Copied!', '已复制'],
   selected: ['Selected', '已选中']
 };
+const importMessages = new Map([
+  ['invalid_url', ['Enter a public HTTP or HTTPS address.', '请输入公开的 HTTP 或 HTTPS 地址。']],
+  ['not_html', ['This address did not return an HTML page.', '此地址未返回 HTML 网页。']],
+  ['too_large', ['This page is larger than 2 MB. Paste the HTML you need instead.', '网页超过 2 MB，请改为粘贴需要转换的 HTML。']],
+  ['timeout', ['The page took too long to respond. Try again or paste its HTML.', '网页响应超时，请重试或粘贴 HTML。']],
+  ['upstream', ['ReturnMD could not load this page. It may require sign-in or block automated requests. Paste its HTML instead.',
+    'ReturnMD 无法读取该网页。它可能需要登录或限制自动请求，请改为粘贴 HTML。']]
+]);
+const serviceUnavailable = ['URL import is unavailable. Try again later or paste HTML.',
+  '网址导入服务暂不可用，请稍后重试或粘贴 HTML。'];
 const sample = '<article>\n  <h1>A cleaner way to take notes</h1>\n  <p>Turn <strong>web content</strong> into portable Markdown.</p>\n  <h2>What to save</h2>\n  <ul><li>Ideas worth keeping</li><li>Links for later</li></ul>\n  <blockquote>Keep the words that matter.</blockquote>\n</article>';
 let baseUrl;
 let pending;
@@ -165,36 +175,29 @@ form.addEventListener('submit', async (event) => {
   submit.disabled = true;
   showError('Importing web page…', '正在导入网页…');
   try {
-    const response = await fetch(url, { signal: request.signal, credentials: 'omit' });
+    const response = await fetch('/api/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: url.href }),
+      signal: request.signal
+    });
     if (!response.ok) {
-      showError(
-        'The page returned HTTP ' + response.status + '. You can paste its HTML instead.',
-        '网页返回 HTTP ' + response.status + '。你可以改为粘贴 HTML。'
-      );
+      const data = await response.json().catch(() => null);
+      if (pending === request) showError(...(importMessages.get(data?.error) || serviceUnavailable));
       return;
     }
-    const type = response.headers.get('content-type');
-    if (type && !/text\/html|application\/xhtml\+xml/i.test(type)) {
-      showError('This address did not return an HTML page.', '此地址未返回 HTML 网页。');
-      return;
-    }
+    const finalUrl = response.headers.get('X-ReturnMD-URL');
+    if (!finalUrl) throw new Error();
     const html = await response.text();
     if (pending !== request) return;
-    baseUrl = response.url || url.href;
+    baseUrl = finalUrl;
     source.value = html;
     showError();
     convert();
     if (output.value) showPane(false);
-  } catch (failure) {
+  } catch {
     if (pending !== request) return;
-    if (request.signal.aborted) {
-      showError('The page took too long to respond. Try again or paste its HTML.', '网页响应超时，请重试或粘贴 HTML。');
-    } else if (failure instanceof TypeError) {
-      showError('The browser could not fetch this page. It may block cross-origin access. Paste its HTML instead.',
-        '浏览器无法获取网页。该网站可能禁止跨域请求，请改为粘贴 HTML。');
-    } else {
-      showError(failure.message, '无法导入网页，请重试或粘贴 HTML。');
-    }
+    showError(...(request.signal.aborted ? importMessages.get('timeout') : serviceUnavailable));
   } finally {
     clearTimeout(timeout);
     if (pending === request) cancelImport();
