@@ -33,7 +33,8 @@ let pending;
 let updateTimer;
 let feedbackTimer;
 let converter;
-const chinese = /^zh\b/i.test(navigator.language);
+// 默认英文；仅当网址带 ?lang=zh 时显示中文
+const chinese = new URLSearchParams(location.search).get('lang') === 'zh';
 let words = 0;
 let message = ['', ''];
 let announcement = ['', ''];

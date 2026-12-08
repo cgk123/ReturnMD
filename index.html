@@ -35,13 +35,17 @@
     }
   </script>
   <link rel="stylesheet" href="style.css">
+  <script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+  <script defer src="/_vercel/insights/script.js"></script>
   <script defer src="vendor/turndown.js"></script>
   <script defer src="vendor/turndown-plugin-gfm.js"></script>
   <script defer src="vendor/marked.min.js"></script>
   <script defer src="vendor/purify.min.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="bg.js"></script>
 </head>
 <body>
+  <canvas id="bg" aria-hidden="true"></canvas>
   <header class="top">
     <div class="wrap top-inner">
       <p class="wordmark"><a class="brand" href="./">ReturnMD</a></p>
@@ -55,6 +59,7 @@
   <main class="wrap">
     <div class="intro">
       <section class="intro-copy" aria-labelledby="page-title">
+        <p class="eyebrow" data-zh="免费 · 无需注册 · 浏览器本地转换">Free · No sign-up · Runs in your browser</p>
         <h1 id="page-title"><span class="title-lead" data-zh="将网页转换为">Turn web pages</span> <span data-zh="">into</span> <strong>Markdown</strong></h1>
         <p data-zh="粘贴公开网址或 HTML，预览转换结果，再复制或下载 .md 文件。">Paste a public URL or HTML, preview the result, then copy or download a .md file.</p>
       </section>
@@ -120,5 +125,11 @@
     </dialog>
     <p id="feedback" class="sr-only" role="status"></p>
   </main>
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <span>© 2026 ReturnMD</span>
+      <span data-zh="转换在浏览器本地完成，不保存你的内容。">Conversion runs in your browser. Nothing is stored.</span>
+    </div>
+  </footer>
 </body>
 </html>
